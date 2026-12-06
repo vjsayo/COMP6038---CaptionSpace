@@ -11,18 +11,27 @@ public class InterfaceNavigation : MonoBehaviour {
     public GameObject secondCaptionPanel;
     public GameObject captionControlsPanel;
 
+    private ConversationSpeechController speech;
+
+    void Awake() {
+        speech = GetComponent<ConversationSpeechController>();
+    }
+
     void Start() {
         HideCaptionScreen();
         ShowMainMenu();
     }
 
     public void ShowMainMenu() {
+        if (speech != null) speech.EndConversation();
+        HideCaptionScreen();
         mainMenuPanel.SetActive(true);
         addSpeakerPanel.SetActive(false);
         conversationPanel.SetActive(false);
     }
 
     public void ShowAddSpeaker() {
+        if (speech != null) speech.EndConversation();
         mainMenuPanel.SetActive(false);
         addSpeakerPanel.SetActive(true);
         conversationPanel.SetActive(false);
@@ -33,6 +42,8 @@ public class InterfaceNavigation : MonoBehaviour {
         mainMenuPanel.SetActive(false);
         addSpeakerPanel.SetActive(false);
         conversationPanel.SetActive(true);
+        ShowCaptionScreen();
+        if (speech != null) speech.BeginConversation();
     }
 
     public void ReturnToConversation()
@@ -43,7 +54,8 @@ public class InterfaceNavigation : MonoBehaviour {
     public void ShowCaptionScreen()
     {
         captionPanel.SetActive(true);
-        secondCaptionPanel.SetActive(true);
+        // The prototype currently supports one active speaker.
+        secondCaptionPanel.SetActive(false);
     }
 
     public void HideCaptionScreen()
