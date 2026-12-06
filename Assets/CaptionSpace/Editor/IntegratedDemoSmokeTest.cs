@@ -9,6 +9,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.XR.Interaction.Toolkit.UI;
+using CaptionSpace.Captions;
+using System.Linq;
 
 namespace CaptionSpace.EditorTools
 {
@@ -54,6 +56,12 @@ namespace CaptionSpace.EditorTools
             EditorApplication.isPlaying = true;
         }
 
+        public static void RunBatch()
+        {
+            SessionState.SetBool(Requested + ".Batch", true);
+            Run();
+        }
+
         private static void Tick()
         {
             if (!EditorApplication.isPlaying || EditorApplication.isCompiling) return;
@@ -81,8 +89,11 @@ namespace CaptionSpace.EditorTools
                     if (speech.Busy || transcripts.Count == 0) return;
                     Check(transcripts.Exists(text => text.Contains("one zero zero zero one")), "Official WAV decoded through Vosk");
                     Check(partials > 0, "Partial recognition events delivered");
-                    Check(bridge.caption.captionText.text == transcripts[transcripts.Count - 1], "Final text reaches Vanessa's caption panel");
+                    Check(PlainText(bridge.caption).ToLowerInvariant().Contains(transcripts[transcripts.Count - 1].ToLowerInvariant()), "Final text reaches Vanessa's panel through Alp's caption manager");
+                    Check(bridge.captionManagement.ActiveSpeakerId == "conversation", "Conversation registers its named speaker with Alp's caption manager");
+                    Check(PlainText(bridge.caption).EndsWith("."), "Recognised sentences use the caption manager's formatting");
                     Check(bridge.caption.speakerName.text == "Audio integration test", "Entered speaker name reaches caption panel");
+                    TestCaptionManagement();
                     TestPanelInteraction(scene);
                     Click(scene, "HideCaptionsButton");
                     Check(!navigation.captionPanel.activeSelf && navigation.captionControlsPanel.activeInHierarchy, "Hide captions keeps controls accessible");
@@ -106,9 +117,13 @@ namespace CaptionSpace.EditorTools
                     if (speech.Status.StartsWith("Recognition error:")) throw new Exception(speech.Status);
                     if (speech.Busy || transcripts.Count == 0) return;
                     Check(bridge.caption.speakerName.text == "Second speaker", "A second conversation uses the new speaker name");
-                    Check(bridge.caption.captionText.text == transcripts[transcripts.Count - 1], "Recognition restarts and updates the caption panel");
+                    Check(PlainText(bridge.caption).ToLowerInvariant().Contains(transcripts[transcripts.Count - 1].ToLowerInvariant()), "Recognition restarts and updates the caption panel");
                     Click(scene, "BackToMenuButton");
                     Check(!speech.Busy && !bridge.ConversationActive, "Recognition is stopped at the menu");
+                    string stoppedText = bridge.caption.captionText.text;
+                    speech.FinalText.Invoke("This result arrived after the conversation ended");
+                    Check(bridge.caption.captionText.text == stoppedText, "Stopped conversations ignore late caption events");
+                    Check(bridge.captionManagement.SpeakerIds.Count == 0, "Ending a conversation releases its caption panel");
                     Finish(null);
                 }
             }
@@ -127,6 +142,61 @@ namespace CaptionSpace.EditorTools
         }
 
         private static void Click(Scene scene, string button) => IntegratedDemoSetup.Find(scene, button).GetComponent<Button>().onClick.Invoke();
+
+        private static string PlainText(CaptionPanelController panel)
+        {
+            panel.captionText.ForceMeshUpdate(true, true);
+            return panel.captionText.GetParsedText();
+        }
+
+        private static void TestCaptionManagement()
+        {
+            var obj = new GameObject("CaptionManagementIntegrationTest");
+            obj.SetActive(false);
+            var captions = obj.AddComponent<CaptionManagement>();
+            var first = UnityEngine.Object.Instantiate(bridge.caption, bridge.caption.transform.parent);
+            var second = UnityEngine.Object.Instantiate(bridge.caption, bridge.caption.transform.parent);
+            try
+            {
+                Check(captions.RegisterSpeaker("first", "First", first) && captions.RegisterSpeaker("second", "Second", second), "Caption manager registers two separate named panels");
+                captions.setActiveSpeaker("first");
+                captions.ReceivePartText("hello there");
+                Check(first.captionText.text.Contains("<color="), "Partial captions are visually distinguished from committed text");
+                captions.ReceiveFinalText("hello there");
+                Check(PlainText(first) == "Hello there.", "Final captions are formatted without duplicating the partial result: " + PlainText(first));
+                Check(first.activeSpeakerIndicator.text == "* NOT SPEAKING", "Final captions clear the speaking indicator");
+                captions.ClearAllCaptions();
+                captions.ReceivePartText("first words");
+                captions.setActiveSpeaker("second");
+                captions.ReceivePartText("first words second words");
+                captions.ReceiveFinalText("first words second words");
+                Check(PlainText(first) == "First words", "Changing active speaker commits the previous speaker's words");
+                Check(PlainText(second) == "Second words.", "Changing active speaker routes only the remaining words to the new panel");
+                captions.RenameSpeaker("second", "Renamed");
+                Check(second.speakerName.text == "Renamed", "Registered speakers can be renamed");
+                captions.RemoveSpeaker("second");
+                Check(!captions.SpeakerIds.Contains("second") && captions.ActiveSpeakerId == null, "Removing an active speaker releases its registration");
+                captions.ClearAllCaptions();
+                captions.setActiveSpeaker("first");
+                captions.SetRecognitionEnabled(false);
+                captions.ReceiveFinalText("ignored while inactive");
+                Check(!captions.HasCaption("first"), "Inactive caption management ignores recognised text");
+                captions.SetRecognitionEnabled(true);
+                captions.ReceiveFinalText("listening again");
+                Check(PlainText(first) == "Listening again.", "Caption management resumes cleanly after recognition is enabled");
+                captions.KeepCaptionHistory = false;
+                captions.ReceivePartText("a new sentence");
+                Check(PlainText(first) == "a new sentence", "Latest-utterance mode replaces the previous sentence during live speech");
+                captions.ReceiveFinalText("a new sentence");
+                Check(PlainText(first) == "A new sentence.", "Latest-utterance mode keeps only the most recent completed sentence");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(first.gameObject);
+                UnityEngine.Object.Destroy(second.gameObject);
+                UnityEngine.Object.Destroy(obj);
+            }
+        }
 
         private static void TestPanelInteraction(Scene scene)
         {
@@ -213,11 +283,18 @@ namespace CaptionSpace.EditorTools
             EditorApplication.update -= Tick;
             var report = new Report { passed = error == null, timestampUtc = DateTime.UtcNow.ToString("O"), error = error,
                 checks = checks.ToArray(), transcripts = transcripts.ToArray(), partialEvents = partials };
-            string directory = Path.Combine(Application.dataPath, "..", "Temp");
+            string directory = Path.Combine(Application.dataPath, "..",
+                SessionState.GetBool(Requested + ".Batch", false) ? "Logs" : "Temp");
             Directory.CreateDirectory(directory);
             File.WriteAllText(Path.Combine(directory, "IntegratedDemoSmokeTest.json"), JsonUtility.ToJson(report, true));
             if (error == null) Debug.Log("CaptionSpace integrated PC smoke test PASSED.");
             else Debug.LogError("CaptionSpace integrated PC smoke test FAILED: " + error);
+            if (SessionState.GetBool(Requested + ".Batch", false))
+            {
+                SessionState.SetBool(Requested + ".Batch", false);
+                EditorApplication.Exit(error == null ? 0 : 1);
+                return;
+            }
             EditorApplication.isPlaying = false;
         }
     }

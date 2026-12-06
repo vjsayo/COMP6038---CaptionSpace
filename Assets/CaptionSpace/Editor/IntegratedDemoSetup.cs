@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using CaptionSpace.Audio;
+using CaptionSpace.Captions;
 using TMPro;
 using UnityEditor;
 using UnityEditor.Events;
@@ -29,6 +30,7 @@ namespace CaptionSpace.EditorTools
             bridge.speakerNameInput = Find(scene, "NameInputField").GetComponent<TMP_InputField>();
             bridge.caption = navigation.captionPanel.GetComponent<CaptionPanelController>();
             bridge.secondCaption = navigation.secondCaptionPanel.transform;
+            ConnectCaptionManagement(scene, bridge, speech, navigation);
             // Give live text a positive area below the existing speaker/header row.
             RectTransform textArea = bridge.caption.captionText.rectTransform;
             textArea.anchorMin = Vector2.zero;
@@ -42,7 +44,19 @@ namespace CaptionSpace.EditorTools
             Bind(Find(scene, "ResetPositionButton").GetComponent<Button>(), bridge.ResetCaptionPosition);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MainScene, true) };
+            EditorBuildSettings.scenes = AssetDatabase.LoadAssetAtPath<SceneAsset>(QuestCaptionSetup.QuestScene) != null
+                ? new[] { new EditorBuildSettingsScene(MainScene, true), new EditorBuildSettingsScene(QuestCaptionSetup.QuestScene, false) }
+                : new[] { new EditorBuildSettingsScene(MainScene, true) };
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(QuestCaptionSetup.QuestScene) != null)
+            {
+                Scene quest = EditorSceneManager.OpenScene(QuestCaptionSetup.QuestScene, OpenSceneMode.Additive);
+                var questManager = Find(quest, "CaptionSpaceManager");
+                ConnectCaptionManagement(quest, questManager.GetComponent<ConversationSpeechController>(),
+                    questManager.GetComponent<OfflineSpeechRecognizer>(), questManager.GetComponent<InterfaceNavigation>());
+                EditorSceneManager.MarkSceneDirty(quest);
+                EditorSceneManager.SaveScene(quest);
+                EditorSceneManager.CloseScene(quest, true);
+            }
             // Start each desktop demo with fresh input actions and scene state.
             EditorSettings.enterPlayModeOptionsEnabled = false;
             var desktopXR = UnityEditor.XR.Management.XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Standalone);
@@ -69,6 +83,23 @@ namespace CaptionSpace.EditorTools
             for (int i = button.onClick.GetPersistentEventCount() - 1; i >= 0; i--)
                 UnityEventTools.RemovePersistentListener(button.onClick, i);
             UnityEventTools.AddPersistentListener(button.onClick, action);
+        }
+
+        private static void ConnectCaptionManagement(Scene scene, ConversationSpeechController bridge,
+            OfflineSpeechRecognizer speech, InterfaceNavigation navigation)
+        {
+            GameObject obj = Find(scene, "CaptionManager");
+            var captions = obj.GetComponent<CaptionManagement>() ?? obj.AddComponent<CaptionManagement>();
+            var settings = new SerializedObject(captions);
+            settings.FindProperty("recognizer").objectReferenceValue = speech;
+            settings.FindProperty("keepCaptionHistory").boolValue = false;
+            var panels = settings.FindProperty("panels");
+            panels.arraySize = 2;
+            panels.GetArrayElementAtIndex(0).objectReferenceValue = navigation.captionPanel.GetComponent<CaptionPanelController>();
+            panels.GetArrayElementAtIndex(1).objectReferenceValue = navigation.secondCaptionPanel.GetComponent<CaptionPanelController>();
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            bridge.captionManagement = captions;
+            EditorUtility.SetDirty(bridge);
         }
 
         public static void ConfigurePanelInteraction(CaptionPanelController caption)

@@ -1,5 +1,6 @@
 using System.Collections;
 using CaptionSpace.Audio;
+using CaptionSpace.Captions;
 using TMPro;
 using UnityEngine;
 
@@ -11,13 +12,14 @@ public sealed class ConversationSpeechController : MonoBehaviour
     public TMP_InputField speakerNameInput;
     public CaptionPanelController caption;
     public Transform secondCaption;
+    public CaptionManagement captionManagement;
+    private const string ConversationSpeaker = "conversation";
 
     public bool ConversationActive { get; private set; }
     public string ActiveSpeakerName { get; private set; }
 
     private Coroutine pendingStart;
     private bool acceptingResults;
-    private string lastFinalText = "";
     private Vector3 initialPosition, initialScale, secondPosition, secondScale;
     private Quaternion initialRotation, secondRotation;
 
@@ -41,16 +43,13 @@ public sealed class ConversationSpeechController : MonoBehaviour
     private void OnEnable()
     {
         if (recognition == null) recognition = GetComponent<OfflineSpeechRecognizer>();
-        recognition.PartialText.AddListener(ShowPartial);
-        recognition.FinalText.AddListener(ShowFinal);
+        if (captionManagement != null) captionManagement.SetRecognitionEnabled(false);
         recognition.StatusChanged.AddListener(ShowStatus);
     }
 
     private void OnDisable()
     {
         EndConversation();
-        recognition.PartialText.RemoveListener(ShowPartial);
-        recognition.FinalText.RemoveListener(ShowFinal);
         recognition.StatusChanged.RemoveListener(ShowStatus);
     }
 
@@ -62,15 +61,19 @@ public sealed class ConversationSpeechController : MonoBehaviour
     private void Begin(bool useExample)
     {
         EndConversation();
-        if (caption == null || speakerNameInput == null)
+        if (caption == null || speakerNameInput == null || captionManagement == null)
         {
             Debug.LogError("Conversation audio is missing its caption panel or name input.", this);
             return;
         }
         ConversationActive = true;
         ActiveSpeakerName = string.IsNullOrWhiteSpace(speakerNameInput.text) ? "Speaker" : speakerNameInput.text.Trim();
-        lastFinalText = "";
-        caption.SetSpeakerName(ActiveSpeakerName);
+        if (!captionManagement.RegisterSpeaker(ConversationSpeaker, ActiveSpeakerName, caption))
+        {
+            ConversationActive = false;
+            return;
+        }
+        captionManagement.setActiveSpeaker(ConversationSpeaker);
         caption.SetCaption("Preparing speech recognition...");
         SetIndicator("* PREPARING", Color.gray);
         pendingStart = StartCoroutine(StartWhenReady(useExample));
@@ -84,6 +87,7 @@ public sealed class ConversationSpeechController : MonoBehaviour
         if (ConversationActive)
         {
             acceptingResults = true;
+            captionManagement.SetRecognitionEnabled(true);
             if (useExample) recognition.TranscribeExample();
             else recognition.StartListening();
         }
@@ -94,29 +98,15 @@ public sealed class ConversationSpeechController : MonoBehaviour
     {
         ConversationActive = false;
         acceptingResults = false;
+        if (captionManagement != null)
+        {
+            captionManagement.SetRecognitionEnabled(false);
+            if (captionManagement.ActiveSpeakerId == ConversationSpeaker)
+                captionManagement.RemoveSpeaker(ConversationSpeaker);
+        }
         if (pendingStart != null) { StopCoroutine(pendingStart); pendingStart = null; }
         if (recognition != null && recognition.Busy) recognition.StopListening();
         if (caption != null) caption.SetActiveSpeaker(false);
-    }
-
-    private void ShowPartial(string text)
-    {
-        if (!ConversationActive || !acceptingResults) return;
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            if (!string.IsNullOrEmpty(lastFinalText)) caption.SetCaption(lastFinalText);
-            return;
-        }
-        caption.SetCaption(text);
-        caption.SetActiveSpeaker(true);
-    }
-
-    private void ShowFinal(string text)
-    {
-        if (!ConversationActive || !acceptingResults || string.IsNullOrWhiteSpace(text)) return;
-        lastFinalText = text;
-        caption.SetCaption(text);
-        caption.SetActiveSpeaker(false);
     }
 
     private void ShowStatus(string status)
@@ -129,11 +119,11 @@ public sealed class ConversationSpeechController : MonoBehaviour
         }
         else if (status.StartsWith("Listening") || status.StartsWith("Transcribing"))
         {
-            caption.SetCaption(string.IsNullOrEmpty(lastFinalText) ? "Waiting for speech..." : lastFinalText);
+            if (!captionManagement.HasCaption(ConversationSpeaker)) caption.SetCaption("Waiting for speech...");
             SetIndicator("* LISTENING", Color.green);
         }
         else if (status.StartsWith("Finished")) caption.SetActiveSpeaker(false);
-        else if (string.IsNullOrEmpty(lastFinalText)) caption.SetCaption(status);
+        else if (!captionManagement.HasCaption(ConversationSpeaker)) caption.SetCaption(status);
     }
 
     private void SetIndicator(string text, Color color)
