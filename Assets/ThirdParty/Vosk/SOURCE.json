@@ -3,7 +3,18 @@
   "model": "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
   "repository": "https://github.com/alphacep/vosk-unity-asr",
   "modelLicense": "Apache 2.0 per https://alphacephei.com/vosk/models",
-  "pluginImporterChanges": "Windows DLLs restricted to Windows x64 Editor and player. Android plugin restricted to ARM64 using upstream metadata.",
+  "pluginImporterChanges": "Windows DLLs restricted to Windows x64 Editor and player. Android plugin restricted to ARM64 using upstream metadata. macOS universal library restricted to macOS Editor and player.",
   "modelSha256": "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
-  "exampleAudio": "https://github.com/alphacep/vosk-api/blob/master/python/example/test.wav"
+  "exampleAudio": "https://github.com/alphacep/vosk-api/blob/master/python/example/test.wav",
+  "macOS": {
+    "version": "0.3.44",
+    "distribution": "https://files.pythonhosted.org/packages/44/19/5e8299237bc2005c3d155d3b48adba6fd6484465ad5c970302fc1d37947d/vosk-0.3.44-py3-none-macosx_10_6_universal2.whl",
+    "distributionSha256": "029d0b3d6a5cff874c575b8a5814a4cccfb37608cff52e846c02a8c67a882801",
+    "librarySha256": "82fdfba0dde392a7dbba70f9c1a17f6e3da27a50444a9f53939508525a1e6fdf",
+    "architectures": [
+      "x86_64",
+      "arm64"
+    ],
+    "note": "Native C API extracted from vosk/libvosk.dyld; Python is not required."
+  }
 }
