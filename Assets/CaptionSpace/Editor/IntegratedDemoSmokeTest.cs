@@ -78,6 +78,7 @@ namespace CaptionSpace.EditorTools
                     speech = bridge.recognition;
                     Check(navigation.mainMenuPanel.activeSelf && !navigation.conversationPanel.activeSelf, "Starts at the main menu");
                     Check(!speech.Busy, "No microphone starts at the main menu");
+                    TestMacOSPluginPackaging();
                     speech.FinalText.AddListener(text => transcripts.Add(text));
                     speech.PartialText.AddListener(text => { if (!string.IsNullOrEmpty(text)) partials++; });
                     StartExample(scene, "Audio integration test");
@@ -142,6 +143,26 @@ namespace CaptionSpace.EditorTools
         }
 
         private static void Click(Scene scene, string button) => IntegratedDemoSetup.Find(scene, button).GetComponent<Button>().onClick.Invoke();
+
+        private static void TestMacOSPluginPackaging()
+        {
+            const string path = "Assets/ThirdParty/Vosk/Plugins/macOS/libvosk.dylib";
+            var importer = AssetImporter.GetAtPath(path) as PluginImporter;
+            Check(importer != null && importer.GetCompatibleWithEditor() && importer.GetEditorData("OS") == "OSX",
+                "macOS Vosk native library is registered for the Mac Unity Editor");
+            Check(importer.GetCompatibleWithPlatform(BuildTarget.StandaloneOSX) &&
+                !importer.GetCompatibleWithPlatform(BuildTarget.StandaloneWindows64) &&
+                !importer.GetCompatibleWithPlatform(BuildTarget.Android),
+                "macOS Vosk native library is included only on its intended player platform");
+            byte[] binary = File.ReadAllBytes(path);
+            Func<int, uint> bigEndian = offset => ((uint)binary[offset] << 24) | ((uint)binary[offset + 1] << 16) |
+                ((uint)binary[offset + 2] << 8) | binary[offset + 3];
+            Check(bigEndian(0) == 0xcafebabe && bigEndian(4) == 2,
+                "macOS Vosk library has a universal Mach-O header with two architecture slices");
+            uint first = bigEndian(8), second = bigEndian(28);
+            Check((first == 0x1000007 && second == 0x100000c) || (first == 0x100000c && second == 0x1000007),
+                "macOS Vosk library contains both Intel x64 and Apple Silicon ARM64 code");
+        }
 
         private static string PlainText(CaptionPanelController panel)
         {
