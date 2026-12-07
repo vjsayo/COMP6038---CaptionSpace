@@ -121,16 +121,18 @@ namespace CaptionSpace.Audio
             else
             {
                 string[] devices = Microphone.devices;
-                if (devices.Length == 0) { Fail("No microphone available."); yield break; }
+                if (devices.Length == 0) { Fail("No microphone available." + MicrophoneAccessHint()); yield break; }
                 microphoneDevice = string.IsNullOrEmpty(DeviceName) ? devices[0] : DeviceName;
                 if (Array.IndexOf(devices, microphoneDevice) < 0) { Fail("Selected microphone is no longer available."); yield break; }
                 string captureError = null;
                 try { microphone = Microphone.Start(microphoneDevice, true, 5, 16000); }
                 catch (Exception error) { captureError = error.Message; }
-                if (microphone == null) { Fail("Microphone could not start. " + captureError); yield break; }
-                float deadline = Time.realtimeSinceStartup + 5f;
+                if (microphone == null) { Fail("Microphone could not start. " + captureError + MicrophoneAccessHint()); yield break; }
+                bool onMac = Application.platform == RuntimePlatform.OSXEditor || Application.platform == RuntimePlatform.OSXPlayer;
+                if (onMac) SetStatus("Waiting for microphone access. Allow Unity or CaptionSpace if macOS asks.");
+                float deadline = Time.realtimeSinceStartup + (onMac ? 30f : 5f);
                 while (Microphone.GetPosition(microphoneDevice) <= 0 && Time.realtimeSinceStartup < deadline) yield return null;
-                if (Microphone.GetPosition(microphoneDevice) <= 0) { Fail("Microphone timeout. Check access and device."); yield break; }
+                if (Microphone.GetPosition(microphoneDevice) <= 0) { Fail("Microphone timeout. Check access and device." + MicrophoneAccessHint()); yield break; }
                 rate = microphone.frequency;
                 chunkFrames = Mathf.Max(1, rate / 10);
                 interleaved = new float[chunkFrames * microphone.channels];
@@ -147,6 +149,13 @@ namespace CaptionSpace.Audio
         {
             string path = Application.streamingAssetsPath + "/" + name;
             return path.Contains("://") ? path : new Uri(path).AbsoluteUri;
+        }
+
+        private static string MicrophoneAccessHint()
+        {
+            return Application.platform == RuntimePlatform.OSXEditor || Application.platform == RuntimePlatform.OSXPlayer
+                ? " On macOS, allow Unity Editor or CaptionSpace in System Settings > Privacy & Security > Microphone, then restart Unity and try again."
+                : "";
         }
 
         private static void ExtractModel(byte[] archive, string cacheRoot)
@@ -210,7 +219,13 @@ namespace CaptionSpace.Audio
                 }
             }
             catch (OperationCanceledException) { }
-            catch (Exception error) { current.Messages.Enqueue(new Message("error", error.GetType().Name + ": " + error.Message)); }
+            catch (Exception error)
+            {
+                Exception cause = error.GetBaseException();
+                string detail = cause is DllNotFoundException || cause is EntryPointNotFoundException || cause is BadImageFormatException
+                    ? "Vosk native library could not load. Pull the latest project and restart Unity. " : "";
+                current.Messages.Enqueue(new Message("error", detail + cause.GetType().Name + ": " + cause.Message));
+            }
             finally { current.Messages.Enqueue(new Message("done")); }
         }
 
