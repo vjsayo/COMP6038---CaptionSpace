@@ -192,7 +192,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b7365b139f7aec43b23d26b7a48b5a6, type: 3}
   m_Name: MetaQuestTouchPlusControllerProfile Standalone
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.Features.Interactions.MetaQuestTouchPlusControllerProfile
-  m_enabled: 0
+  m_enabled: 1
   nameUi: Meta Quest Touch Plus Controller Profile
   version: 0.0.1
   featureIdInternal: com.unity.openxr.feature.input.metaquestplus
@@ -800,7 +800,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f647cc0545697264a9878224faada6d5, type: 3}
   m_Name: MetaQuestFeature Android
   m_EditorClassIdentifier: Unity.XR.OpenXR.Features.MetaQuestSupport::UnityEngine.XR.OpenXR.Features.MetaQuestSupport.MetaQuestFeature
-  m_enabled: 0
+  m_enabled: 1
   nameUi: Meta Quest Support
   version: 1.0.0
   featureIdInternal: com.unity.openxr.feature.metaquest
@@ -835,7 +835,7 @@ MonoBehaviour:
   lateLatchingDebug: 0
   optimizeMultiviewRenderRegions: 0
   m_multiviewRenderRegionsOptimizationMode: 0
-  m_hasMigratedMultiviewRenderRegions: 0
+  m_hasMigratedMultiviewRenderRegions: 1
   spacewarpMotionVectorTextureFormat: 0
 --- !u!114 &4598805675640445579
 MonoBehaviour:
@@ -942,27 +942,27 @@ MonoBehaviour:
   m_Name: Standalone
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.OpenXRSettings
   features:
-  - {fileID: -2426894579451893859}
-  - {fileID: -3188390939912737483}
-  - {fileID: 241183797831235984}
-  - {fileID: 5781033335610700293}
-  - {fileID: -1356886976707017642}
-  - {fileID: -1467400957786815851}
   - {fileID: 5060598791339903940}
-  - {fileID: 2475961247975777365}
-  - {fileID: -99887238663707248}
-  - {fileID: -1992847259521425357}
-  - {fileID: 8912139634938971478}
-  - {fileID: 665658436552822625}
-  - {fileID: -6374638593204016122}
-  - {fileID: -141001802489421063}
+  - {fileID: 241183797831235984}
+  - {fileID: -1467400957786815851}
   - {fileID: -2783308005502811890}
-  - {fileID: -3206939474541026687}
-  - {fileID: 2618858598739218503}
-  - {fileID: 3724568776761487446}
-  - {fileID: 8466066777686623314}
   - {fileID: -6713043503791353501}
+  - {fileID: -1356886976707017642}
+  - {fileID: -99887238663707248}
+  - {fileID: 8466066777686623314}
+  - {fileID: -1992847259521425357}
+  - {fileID: 2475961247975777365}
+  - {fileID: 3724568776761487446}
+  - {fileID: -6374638593204016122}
+  - {fileID: 665658436552822625}
   - {fileID: 8122008473254325537}
+  - {fileID: -3206939474541026687}
+  - {fileID: -3188390939912737483}
+  - {fileID: 8912139634938971478}
+  - {fileID: -141001802489421063}
+  - {fileID: -2426894579451893859}
+  - {fileID: 5781033335610700293}
+  - {fileID: 2618858598739218503}
   customLoaderName: 
   m_renderMode: 1
   m_latencyOptimization: 0
@@ -975,7 +975,7 @@ MonoBehaviour:
   m_symmetricProjection: 0
   m_optimizeMultiviewRenderRegions: 0
   m_multiviewRenderRegionsOptimizationMode: 0
-  m_hasMigratedMultiviewRenderRegionSetting: 0
+  m_hasMigratedMultiviewRenderRegionSetting: 1
   m_foveatedRenderingApi: 1
   m_useOpenXRPredictedTime: 1
 --- !u!114 &6518241512910352869
@@ -990,7 +990,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b7365b139f7aec43b23d26b7a48b5a6, type: 3}
   m_Name: MetaQuestTouchPlusControllerProfile Android
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.Features.Interactions.MetaQuestTouchPlusControllerProfile
-  m_enabled: 0
+  m_enabled: 1
   nameUi: Meta Quest Touch Plus Controller Profile
   version: 0.0.1
   featureIdInternal: com.unity.openxr.feature.input.metaquestplus
@@ -1026,7 +1026,7 @@ MonoBehaviour:
   m_symmetricProjection: 0
   m_optimizeMultiviewRenderRegions: 0
   m_multiviewRenderRegionsOptimizationMode: 0
-  m_hasMigratedMultiviewRenderRegionSetting: 0
+  m_hasMigratedMultiviewRenderRegionSetting: 1
   m_foveatedRenderingApi: 1
   m_useOpenXRPredictedTime: 1
 --- !u!114 &7865799579093383544
@@ -1164,7 +1164,7 @@ MonoBehaviour:
   m_symmetricProjection: 0
   m_optimizeMultiviewRenderRegions: 0
   m_multiviewRenderRegionsOptimizationMode: 0
-  m_hasMigratedMultiviewRenderRegionSetting: 0
+  m_hasMigratedMultiviewRenderRegionSetting: 1
   m_foveatedRenderingApi: 1
   m_useOpenXRPredictedTime: 1
 --- !u!114 &8912139634938971478
